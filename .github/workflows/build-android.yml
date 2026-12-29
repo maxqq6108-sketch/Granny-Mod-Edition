@@ -1,0 +1,81 @@
+name: Build Granny Mod Edition Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-android.yml"
+      - "build-tools/GrannyAndroidBuild.cs"
+      - "Packages/com.grannymodedition.modmanager/**"
+    branches:
+      - feature/mod-manager-foundation
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out project configuration
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mod-manager-foundation
+
+      - name: Download complete original Unity project
+        uses: actions/download-artifact@v4
+        with:
+          name: GrannyLegacy-Full-Extracted-Project
+          repository: maxqq6108-sketch/Granny-Mod-Edition
+          run-id: 52501220203
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prepared
+
+      - name: Integrate mod manager and Android build entry point
+        run: |
+          set -euo pipefail
+          test -d prepared/Assets
+          test -d prepared/ProjectSettings
+          test -f prepared/Packages/manifest.json
+          mkdir -p prepared/Assets/Editor
+          rm -rf prepared/Packages/com.grannymodedition.modmanager
+          cp -a Packages/com.grannymodedition.modmanager prepared/Packages/
+          cp build-tools/GrannyAndroidBuild.cs prepared/Assets/Editor/
+          echo "Unity version:"
+          cat prepared/ProjectSettings/ProjectVersion.txt
+          echo "Mod manager assembly:"
+          test -f prepared/Packages/com.grannymodedition.modmanager/Runtime/GrannyModEdition.ModManager.asmdef
+          echo "Project prepared."
+
+      - name: Check Unity Personal license configuration
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ] || [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then
+            echo "::error::Unity Personal license secrets are not configured. Add UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD in repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Build Android APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: prepared
+          unityVersion: auto
+          targetPlatform: Android
+          buildMethod: GrannyModEdition.Editor.GrannyAndroidBuild.BuildAndroid
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Granny-Mod-Edition-Android-APK
+          path: prepared/Build/Granny-Mod-Edition.apk
+          retention-days: 14
+          if-no-files-found: error
