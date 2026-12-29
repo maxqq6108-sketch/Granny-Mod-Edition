@@ -1,0 +1,74 @@
+name: Sync Granny source code into repository
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  sync-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out project branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mod-manager-foundation
+          fetch-depth: 0
+
+      - name: Download prepared Unity project artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: GrannyLegacy-Unity-Project-v1.0.1
+          repository: maxqq6108-sketch/Granny-Mod-Edition
+          run-id: 52495538753
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: downloaded-artifact
+
+      - name: Extract project and export readable source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p extracted project-source
+          unzip -q downloaded-artifact/GrannyLegacy-Unity-Project-v1.0.1.zip -d extracted
+          test -d extracted/project
+          mkdir -p project-source/Assets/Scripts
+          find extracted/project/Assets -type f \\( -name '*.cs' -o -name '*.asmdef' \\) -print0 |
+            while IFS= read -r -d '' file; do
+              relative="${file#extracted/project/Assets/}"
+              mkdir -p "project-source/Assets/Scripts/$(dirname "$relative")"
+              cp "$file" "project-source/Assets/Scripts/$relative"
+            done
+          mkdir -p project-source/ProjectSettings project-source/Packages
+          if [ -f extracted/project/ProjectSettings/ProjectVersion.txt ]; then
+            cp extracted/project/ProjectSettings/ProjectVersion.txt project-source/ProjectSettings/
+          fi
+          if [ -f extracted/project/Packages/manifest.json ]; then
+            cp extracted/project/Packages/manifest.json project-source/Packages/
+          fi
+          cat > project-source/README.md <<'EOF'
+          # Granny Legacy readable source snapshot
+
+          This folder contains the readable C# scripts and assembly definitions exported from the prepared Unity project artifact.
+          Large binary game assets are intentionally not copied into Git. The complete prepared Unity project remains available as a GitHub Actions artifact.
+          Original project source: Wave351/GrannyLegacy-Decompile, release v1.0.1.
+          Required Unity editor version: 6000.5.5f1.
+          EOF
+          test -n "$(find project-source/Assets/Scripts -type f | head -n 1)"
+          du -sh project-source
+
+      - name: Commit readable source snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add project-source
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "Import readable Granny Legacy source snapshot"
+          git push origin HEAD:feature/mod-manager-foundation
