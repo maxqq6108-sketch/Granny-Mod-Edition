@@ -32,8 +32,18 @@ jobs:
           cp -a Packages/com.grannymodedition.modmanager prepared/Packages/
           cp build-tools/GrannyAndroidBuild.cs prepared/Assets/Editor/
 
-          file prepared/Assets/Plugins/*.dll
           rm -f prepared/Assets/Plugins/{Facepunch.Steamworks.Win64.dll,GameJoltDemos.dll,ootii.Demos.dll}{,.meta}
+          python3 - <<'PY'
+          import glob, struct
+          for path in glob.glob('prepared/Assets/Plugins/*.dll'):
+              data = bytearray(open(path, 'rb').read())
+              pos = struct.unpack_from('<I', data, 0x3C)[0] + 22
+              flags = struct.unpack_from('<H', data, pos)[0]
+              struct.pack_into('<H', data, pos, flags | 0x2000)
+              open(path, 'wb').write(data)
+              print('fixed', path)
+          PY
+          file prepared/Assets/Plugins/*.dll
 
       - uses: actions/cache/restore@v4
         with:
