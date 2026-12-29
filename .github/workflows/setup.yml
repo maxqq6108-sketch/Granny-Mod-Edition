@@ -1,1 +1,26 @@
 
+name: Prepare Granny Mod Edition
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check project structure
+        run: |
+          echo "Granny Mod Edition"
+          echo "Repository is ready"
+          echo "Checking files..."
+          find . -maxdepth 3 -type f
+
+      - name: Finish
+        run: echo "Preparation completed"
