@@ -2,9 +2,6 @@ name: Sync Granny source code into repository
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/mod-manager-foundation
 
 permissions:
   contents: write
