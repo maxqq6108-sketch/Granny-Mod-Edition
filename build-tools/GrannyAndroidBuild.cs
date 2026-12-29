@@ -45,7 +45,8 @@ namespace GrannyModEdition.Editor
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             EditorUserBuildSettings.buildAppBundle = false;
 
-            string outputDirectory = Path.GetFullPath("Build");
+            string projectDirectory = Directory.GetParent(Application.dataPath).FullName;
+            string outputDirectory = Path.Combine(projectDirectory, "Build");
             Directory.CreateDirectory(outputDirectory);
             string outputPath = Path.Combine(outputDirectory, "Granny-Mod-Edition.apk");
 
