@@ -1,75 +1,60 @@
-name: Build Granny Mod Edition Android APK
-
+name: build-android
 on:
   workflow_dispatch:
   push:
-    paths:
-      - ".github/workflows/build-android.yml"
-      - "build-tools/GrannyAndroidBuild.cs"
-      - "Packages/com.grannymodedition.modmanager/**"
-    branches:
-      - feature/mod-manager-foundation
-
-concurrency:
-  group: granny-android-build
-  cancel-in-progress: false
-
+    branches: [feature/mod-manager-foundation]
+    paths: [.github/workflows/build-android.yml]
 permissions:
   contents: read
   actions: read
-
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 350
     steps:
-      - name: Check out project configuration
-        uses: actions/checkout@v4
-        with:
-          ref: feature/mod-manager-foundation
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
-      - name: Download complete original Unity project
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
         with:
           name: GrannyLegacy-Full-Extracted-Project
-          repository: maxqq6108-sketch/Granny-Mod-Edition
           run-id: 52501220203
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
           path: prepared
 
-      - name: Integrate mod manager and Android build entry point
+      - name: Add mod manager
         run: |
           set -euo pipefail
-          test -d prepared/Assets
-          test -d prepared/ProjectSettings
-          test -f prepared/Packages/manifest.json
           mkdir -p prepared/Assets/Editor
           rm -rf prepared/Packages/com.grannymodedition.modmanager
           cp -a Packages/com.grannymodedition.modmanager prepared/Packages/
           cp build-tools/GrannyAndroidBuild.cs prepared/Assets/Editor/
-          echo "Unity version:"
-          cat prepared/ProjectSettings/ProjectVersion.txt
-          echo "Mod manager assembly:"
-          test -f prepared/Packages/com.grannymodedition.modmanager/Runtime/GrannyModEdition.ModManager.asmdef
-          echo "Project prepared."
 
-      - name: Build Android APK with Unity
-        uses: game-ci/unity-builder@v4
+      - name: Build APK
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          projectPath: prepared
-          unityVersion: auto
-          targetPlatform: Android
-          buildMethod: GrannyModEdition.Editor.GrannyAndroidBuild.BuildAndroid
-          allowDirtyBuild: true
+        run: |
+          cat > unity.sh <<'SH'
+          CLIENT=/opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client
+          "$CLIENT" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" || exit 1
+          trap '"$CLIENT" --deactivate-all' EXIT
+          unity-editor -batchmode -nographics -quit -logFile - \
+            -projectPath /work/prepared -buildTarget Android \
+            -executeMethod GrannyModEdition.Editor.GrannyAndroidBuild.BuildAndroid \
+            -customBuildPath /work/out/GrannyMod.apk \
+            -buildVersion 0.0.1 -androidVersionCode "$CODE"
+          SH
+          mkdir -p out
+          docker run --rm -e UNITY_EMAIL -e UNITY_PASSWORD -e CODE=${{ github.run_number }} \
+            -v "$PWD:/work" unityci/editor:ubuntu-6000.5.5f1-android-3 bash /work/unity.sh
 
-      - name: Upload Android APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: Granny-Mod-Edition-Android-APK
-          path: prepared/Build/Granny-Mod-Edition.apk
-          retention-days: 14
+          name: GrannyMod-APK
+          path: |
+            out/**/*.apk
+            prepared/**/*.apk
           if-no-files-found: error
