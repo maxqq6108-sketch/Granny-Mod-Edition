@@ -1,0 +1,39 @@
+name: Validate Mod Manager Package
+
+'on':
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mod-manager-foundation
+    paths:
+      - 'Packages/com.grannymodedition.modmanager/**'
+      - 'docs/**'
+      - '.github/workflows/validate-mod-manager.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate package files
+        run: |
+          test -f Packages/com.grannymodedition.modmanager/package.json
+          test -f Packages/com.grannymodedition.modmanager/Runtime/ModManifest.cs
+          test -f Packages/com.grannymodedition.modmanager/Runtime/ModPackageValidator.cs
+          test -f Packages/com.grannymodedition.modmanager/Runtime/ModInstaller.cs
+          test -f Packages/com.grannymodedition.modmanager/Runtime/ModRegistry.cs
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("Packages/com.grannymodedition.modmanager/package.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          assert data["name"] == "com.grannymodedition.modmanager"
+          assert data["version"]
+          print("Unity package metadata is valid.")
+          PY
+          echo "Mod manager foundation files are present."
