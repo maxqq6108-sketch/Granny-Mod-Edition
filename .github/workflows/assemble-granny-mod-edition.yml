@@ -1,0 +1,72 @@
+name: Assemble Granny Mod Edition Project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout mod manager source
+        uses: actions/checkout@v4
+        with:
+          ref: feature/mod-manager-foundation
+
+      - name: Download prepared original Unity project
+        uses: actions/download-artifact@v4
+        with:
+          name: GrannyLegacy-Full-Extracted-Project
+          repository: maxqq6108-sketch/Granny-Mod-Edition
+          run-id: 52499891153
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prepared
+
+      - name: Verify and integrate mod manager package
+        run: |
+          set -euo pipefail
+          test -d prepared/Assets
+          test -d prepared/ProjectSettings
+          test -f prepared/Packages/manifest.json
+          test -d Packages/com.grannymodedition.modmanager
+          mkdir -p prepared/Packages
+          rm -rf prepared/Packages/com.grannymodedition.modmanager
+          cp -a Packages/com.grannymodedition.modmanager prepared/Packages/
+          test -f prepared/Packages/com.grannymodedition.modmanager/package.json
+          echo "Unity version:"
+          cat prepared/ProjectSettings/ProjectVersion.txt
+          echo "Integrated mod manager files:"
+          find prepared/Packages/com.grannymodedition.modmanager -type f | sort
+          echo "Project size:"
+          du -sh prepared
+
+      - name: Create integration report
+        run: |
+          set -euo pipefail
+          {
+            echo "Granny Mod Edition - assembled Unity project"
+            echo "Original project: Granny Legacy v1.0.1"
+            echo "Unity version:"
+            cat prepared/ProjectSettings/ProjectVersion.txt
+            echo
+            echo "Mod manager package:"
+            find prepared/Packages/com.grannymodedition.modmanager -type f | sort
+            echo
+            echo "Total project files:"
+            find prepared -type f | wc -l
+          } > Granny-Mod-Edition-Assembly-Report.txt
+
+      - name: Upload assembled Unity project
+        uses: actions/upload-artifact@v4
+        with:
+          name: Granny-Mod-Edition-Unity-Project
+          path: |
+            prepared/
+            Granny-Mod-Edition-Assembly-Report.txt
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
