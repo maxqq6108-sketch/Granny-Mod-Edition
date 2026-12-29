@@ -1,0 +1,95 @@
+name: Prepare Granny Legacy Unity Project
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mod-manager-foundation
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Download Unity project source
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fL --retry 5 --retry-delay 3 \
+            https://github.com/Wave351/GrannyLegacy-Decompile/archive/refs/tags/v1.0.1.zip \
+            -o work/source.zip
+          unzip -q work/source.zip -d work
+          mv work/GrannyLegacy-Decompile-1.0.1 project
+
+      - name: Download and extract original asset and font packs
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 3 \
+            https://github.com/Wave351/GrannyLegacy-Decompile/releases/download/v1.0.1/GrannyLegacyDecompile-v1.0.1-Assets.zip \
+            -o work/assets.zip
+          curl -fL --retry 5 --retry-delay 3 \
+            https://github.com/Wave351/GrannyLegacy-Decompile/releases/download/v1.0.1/GrannyLegacyDecompile-v1.0.1-Fonts.zip \
+            -o work/fonts.zip
+          unzip -oq work/assets.zip -d project
+          unzip -oq work/fonts.zip -d project
+          test -d project/Assets
+          test -d project/ProjectSettings
+          test -f project/Packages/manifest.json
+          echo "Project size after extraction:"
+          du -sh project
+          echo "Asset inventory:"
+          find project/Assets -type f | wc -l
+          for ext in png jpg jpeg tga psd fbx obj prefab unity mat wav mp3 ogg; do
+            count=$(find project/Assets -type f -iname "*.$ext" | wc -l)
+            printf '%s %s\n' "$ext" "$count"
+          done
+          test "$(find project/Assets -type f | wc -l)" -gt 100
+
+      - name: Create full project inventory
+        run: |
+          set -euo pipefail
+          {
+            echo "Granny Legacy Unity project v1.0.1"
+            echo "Unity version:"
+            cat project/ProjectSettings/ProjectVersion.txt
+            echo
+            echo "Total files:"
+            find project -type f | wc -l
+            echo "Assets files:"
+            find project/Assets -type f | wc -l
+            echo
+            echo "Files by extension:"
+            find project -type f | awk -F. 'NF>1 {print tolower($NF)}' | sort | uniq -c | sort -nr
+          } > GrannyLegacy-Project-Inventory.txt
+
+      - name: Package prepared Unity project archive
+        run: |
+          set -euo pipefail
+          zip -qr -0 GrannyLegacy-Unity-Project-v1.0.1.zip project
+          sha256sum GrannyLegacy-Unity-Project-v1.0.1.zip > GrannyLegacy-Unity-Project-v1.0.1.zip.sha256
+          ls -lh GrannyLegacy-Unity-Project-v1.0.1.zip
+
+      - name: Upload complete extracted project folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrannyLegacy-Full-Extracted-Project
+          path: project/
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload full project archive and inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrannyLegacy-Unity-Project-v1.0.1
+          path: |
+            GrannyLegacy-Unity-Project-v1.0.1.zip
+            GrannyLegacy-Unity-Project-v1.0.1.zip.sha256
+            GrannyLegacy-Project-Inventory.txt
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
