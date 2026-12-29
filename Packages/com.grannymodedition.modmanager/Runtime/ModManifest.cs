@@ -15,7 +15,7 @@ namespace GrannyModEdition.Mods
     }
 
     [Serializable]
-    internal sealed class InstalledModRecord
+    public sealed class InstalledModRecord
     {
         public string id;
         public string version;
