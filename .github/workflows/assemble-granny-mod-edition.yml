@@ -2,6 +2,9 @@ name: Assemble Granny Mod Edition Project
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/mod-manager-foundation
 
 permissions:
   contents: read
