@@ -1,0 +1,65 @@
+name: Prepare Granny Legacy Unity Project
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Download Unity project source
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          curl -fL --retry 3 \
+            https://github.com/Wave351/GrannyLegacy-Decompile/archive/refs/tags/v1.0.1.zip \
+            -o work/source.zip
+          unzip -q work/source.zip -d work
+          mv work/GrannyLegacy-Decompile-1.0.1 project
+
+      - name: Download original asset and font packs
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            https://github.com/Wave351/GrannyLegacy-Decompile/releases/download/v1.0.1/GrannyLegacyDecompile-v1.0.1-Assets.zip \
+            -o work/assets.zip
+          curl -fL --retry 3 \
+            https://github.com/Wave351/GrannyLegacy-Decompile/releases/download/v1.0.1/GrannyLegacyDecompile-v1.0.1-Fonts.zip \
+            -o work/fonts.zip
+          unzip -q work/assets.zip -d work/assets
+          unzip -q work/fonts.zip -d work/fonts
+
+      - name: Merge assets into Unity project
+        run: |
+          set -euo pipefail
+          find work/assets -type d -name Assets -print -quit | grep -q . && ASSET_ROOT="$(find work/assets -type d -name Assets -print -quit)" || ASSET_ROOT=""
+          if [ -n "$ASSET_ROOT" ]; then
+            cp -a "$ASSET_ROOT"/. project/Assets/
+          else
+            cp -a work/assets/. project/Assets/
+          fi
+          find work/fonts -type f -exec cp -n {} project/Assets/ \; || true
+          test -d project/Assets
+          test -d project/ProjectSettings
+          test -f project/Packages/manifest.json
+
+      - name: Package prepared Unity project
+        run: |
+          set -euo pipefail
+          zip -qr GrannyLegacy-Unity-Project-v1.0.1.zip project
+          sha256sum GrannyLegacy-Unity-Project-v1.0.1.zip > GrannyLegacy-Unity-Project-v1.0.1.zip.sha256
+
+      - name: Upload prepared project
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrannyLegacy-Unity-Project-v1.0.1
+          path: |
+            GrannyLegacy-Unity-Project-v1.0.1.zip
+            GrannyLegacy-Unity-Project-v1.0.1.zip.sha256
+          compression-level: 0
+          retention-days: 7
