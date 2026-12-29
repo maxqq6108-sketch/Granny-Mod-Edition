@@ -64,6 +64,7 @@ jobs:
           unityVersion: auto
           targetPlatform: Android
           buildMethod: GrannyModEdition.Editor.GrannyAndroidBuild.BuildAndroid
+          allowDirtyBuild: true
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
