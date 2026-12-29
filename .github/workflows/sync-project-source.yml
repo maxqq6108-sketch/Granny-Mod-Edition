@@ -2,6 +2,9 @@ name: Sync Granny source code into repository
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/mod-manager-foundation
 
 permissions:
   contents: write
@@ -34,12 +37,12 @@ jobs:
           mkdir -p extracted project-source
           unzip -q downloaded-artifact/GrannyLegacy-Unity-Project-v1.0.1.zip -d extracted
           test -d extracted/project
-          mkdir -p project-source/Assets/Scripts
+          mkdir -p project-source/Assets
           find extracted/project/Assets -type f \\( -name '*.cs' -o -name '*.asmdef' \\) -print0 |
             while IFS= read -r -d '' file; do
               relative="${file#extracted/project/Assets/}"
-              mkdir -p "project-source/Assets/Scripts/$(dirname "$relative")"
-              cp "$file" "project-source/Assets/Scripts/$relative"
+              mkdir -p "project-source/Assets/$(dirname "$relative")"
+              cp "$file" "project-source/Assets/$relative"
             done
           mkdir -p project-source/ProjectSettings project-source/Packages
           if [ -f extracted/project/ProjectSettings/ProjectVersion.txt ]; then
@@ -56,7 +59,7 @@ jobs:
           Original project source: Wave351/GrannyLegacy-Decompile, release v1.0.1.
           Required Unity editor version: 6000.5.5f1.
           EOF
-          test -n "$(find project-source/Assets/Scripts -type f | head -n 1)"
+          test -n "$(find project-source/Assets -type f -print -quit)"
           du -sh project-source
 
       - name: Commit readable source snapshot
