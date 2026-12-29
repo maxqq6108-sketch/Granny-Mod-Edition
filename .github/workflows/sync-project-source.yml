@@ -38,12 +38,17 @@ jobs:
           unzip -q downloaded-artifact/GrannyLegacy-Unity-Project-v1.0.1.zip -d extracted
           test -d extracted/project
           mkdir -p project-source/Assets
-          find extracted/project/Assets -type f \\( -name '*.cs' -o -name '*.asmdef' \\) -print0 |
+          find extracted/project/Assets -type f -name '*.cs' -print0 |
             while IFS= read -r -d '' file; do
               relative="${file#extracted/project/Assets/}"
               mkdir -p "project-source/Assets/$(dirname "$relative")"
               cp "$file" "project-source/Assets/$relative"
             done
+          find extracted/project/Assets -type f -name '*.asmdef' -print0 | while IFS= read -r -d '' file; do
+            relative="${file#extracted/project/Assets/}"
+            mkdir -p "project-source/Assets/$(dirname "$relative")"
+            cp "$file" "project-source/Assets/$relative"
+          done
           mkdir -p project-source/ProjectSettings project-source/Packages
           if [ -f extracted/project/ProjectSettings/ProjectVersion.txt ]; then
             cp extracted/project/ProjectSettings/ProjectVersion.txt project-source/ProjectSettings/
