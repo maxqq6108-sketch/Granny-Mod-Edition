@@ -2,9 +2,6 @@ name: Prepare Granny Legacy Unity Project
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/mod-manager-foundation
 
 permissions:
   contents: read
