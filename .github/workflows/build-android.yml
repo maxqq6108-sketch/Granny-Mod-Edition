@@ -32,6 +32,9 @@ jobs:
           cp -a Packages/com.grannymodedition.modmanager prepared/Packages/
           cp build-tools/GrannyAndroidBuild.cs prepared/Assets/Editor/
 
+          sed -i -E 's/(AndroidBundleVersionCode:).*/\1 1/' prepared/ProjectSettings/ProjectSettings.asset
+          grep AndroidBundleVersionCode prepared/ProjectSettings/ProjectSettings.asset
+
           rm -f prepared/Assets/Plugins/{Facepunch.Steamworks.Win64.dll,GameJoltDemos.dll,ootii.Demos.dll}{,.meta}
           python3 - <<'PY'
           import glob, struct
@@ -63,11 +66,10 @@ jobs:
           unity-editor -batchmode -nographics -quit -logFile - \
             -projectPath /work/prepared -buildTarget Android \
             -executeMethod GrannyModEdition.Editor.GrannyAndroidBuild.BuildAndroid \
-            -customBuildPath /work/out/GrannyMod.apk \
-            -buildVersion 0.0.1 -androidVersionCode "$CODE"
+            -customBuildPath /work/out/GrannyMod.apk
           SH
           mkdir -p out
-          docker run --rm -e UNITY_EMAIL -e UNITY_PASSWORD -e CODE=${{ github.run_number }} \
+          docker run --rm -e UNITY_EMAIL -e UNITY_PASSWORD \
             -v "$PWD:/work" unityci/editor:ubuntu-6000.5.5f1-android-3 bash /work/unity.sh
 
       - name: Unlock Library
