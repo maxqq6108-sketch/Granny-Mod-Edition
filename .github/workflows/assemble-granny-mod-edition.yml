@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - feature/mod-manager-foundation
+    paths:
+      - ".github/workflows/assemble-granny-mod-edition.yml"
+      - "Packages/com.grannymodedition.modmanager/**"
 
 permissions:
   contents: read
